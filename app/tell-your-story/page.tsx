@@ -7,21 +7,11 @@ import { ArrowRight, Check } from "@/components/icons";
 
 type ImagePreview = { name: string; src: string };
 
-const helpOptions = [
-  "Scholarship",
-  "University application",
-  "Employment",
-  "NGO support",
-  "Personal statement",
-  "General storytelling",
-];
-
 export default function TellYourStoryPage() {
   const router = useRouter();
   const [story, setStory] = useState("");
   const [images, setImages] = useState<ImagePreview[]>([]);
   const [videoName, setVideoName] = useState("");
-  const [need, setNeed] = useState("");
   const [imageDragging, setImageDragging] = useState(false);
   const [videoDragging, setVideoDragging] = useState(false);
   const [generating, setGenerating] = useState(false);
@@ -46,7 +36,7 @@ export default function TellYourStoryPage() {
     if (story.trim().length < 10) { setError("Please write at least a few sentences so Bridge can help."); return; }
     setGenerating(true); setError("");
     try {
-      const response = await fetch("/.netlify/functions/generate-story", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ story, purpose: need }) });
+      const response = await fetch("/.netlify/functions/generate-story", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ story }) });
       const contentType = response.headers.get("content-type") || "";
       // A Netlify 404/redirect is HTML. Do not attempt to parse it as API JSON.
       if (!contentType.includes("application/json")) throw new Error("Bridge AI is not deployed yet. Please redeploy this site from the Git-connected Netlify project so the generate-story function is included.");
@@ -54,7 +44,8 @@ export default function TellYourStoryPage() {
       if (!response.ok) throw new Error(data.error || "Something went wrong.");
       // Result text stays on this device until Supabase storage is added.
       window.localStorage.setItem("bridge-original-story", story);
-      window.localStorage.setItem("bridge-ai-versions", JSON.stringify(data.versions));
+      if (typeof data.output !== "string") throw new Error("Bridge could not understand that response. Please try again.");
+      window.localStorage.setItem("bridge-ai-output", data.output);
       router.push("/results/");
     } catch (fetchError) { setError(fetchError instanceof Error ? fetchError.message : "Bridge could not create a version right now."); }
     finally { setGenerating(false); }
@@ -94,9 +85,8 @@ export default function TellYourStoryPage() {
           </div>
         </section>
 
-        <section className="rounded-3xl bg-white p-6 shadow-soft sm:p-8"><label htmlFor="need" className="text-xl font-bold text-ink">What do you need help with?</label><p className="mt-2 text-[#627F97]">This helps Bridge tailor your English version.</p><select id="need" value={need} onChange={(event) => setNeed(event.target.value)} className="mt-5 w-full appearance-none rounded-xl border border-[#D5E8F5] bg-[#FBFDFF] px-5 py-4 text-base text-[#52708B] outline-none focus:border-[#67A9D4] focus:ring-4 focus:ring-[#E3F4FF]"><option value="" disabled>Select one option</option>{helpOptions.map((option) => <option key={option}>{option}</option>)}</select></section>
         {error && <p role="alert" className="rounded-xl bg-[#FFF0F0] px-4 py-3 text-center text-sm font-medium text-[#A34B4B]">{error}</p>}
-        <button onClick={generateVersion} disabled={generating} className="flex w-full items-center justify-center gap-2 rounded-full bg-[#1F6D9F] px-6 py-4 text-base font-bold text-white shadow-sm transition hover:bg-[#175982] disabled:cursor-wait disabled:opacity-70">{generating ? "Creating your English versions…" : <>Generate English Version <ArrowRight className="h-5 w-5" /></>}</button>
+        <button onClick={generateVersion} disabled={generating} className="flex w-full items-center justify-center gap-2 rounded-full bg-[#1F6D9F] px-6 py-4 text-base font-bold text-white shadow-sm transition hover:bg-[#175982] disabled:cursor-wait disabled:opacity-70">{generating ? "Creating your Clear English version…" : <>Generate Clear English Version <ArrowRight className="h-5 w-5" /></>}</button>
         <p className="text-center text-xs leading-relaxed text-[#8AA1B3]">Your story is private and stays in your control. We’ll never share it without your permission.</p>
       </div>
     </section>
