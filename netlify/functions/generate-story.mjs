@@ -9,22 +9,27 @@ export default async (request) => {
   if (!apiKey) return Response.json({ error: "Bridge AI is not configured yet." }, { status: 503 });
 
   try {
-    const { story } = await request.json();
-    if (typeof story !== "string" || story.trim().length < 10) return Response.json({ error: "Please add a little more of your story before continuing." }, { status: 400 });
-    if (story.length > 15000) return Response.json({ error: "Please keep your story under 15,000 characters." }, { status: 400 });
+    const { story, image } = await request.json();
+    const imageTypes = ["image/jpeg", "image/png", "image/webp"];
+    const hasStory = typeof story === "string" && story.trim().length >= 10;
+    const hasImage = image && typeof image.data === "string" && imageTypes.includes(image.mimeType);
+    if (!hasStory && !hasImage) return Response.json({ error: "Please write your story or upload a JPG, JPEG, PNG, or WEBP image." }, { status: 400 });
+    if (hasStory && story.length > 15000) return Response.json({ error: "Please keep your story under 15,000 characters." }, { status: 400 });
+    // Base64 expands an image by about one third. This cap supports the 4 MB UI limit
+    // while staying within practical serverless request limits.
+    if (hasImage && image.data.length > 5_600_000) return Response.json({ error: "Please choose an image smaller than 4 MB." }, { status: 400 });
 
     const prompt = `You are Bridge, a careful writing assistant for crisis-affected learners. Rewrite ONLY the user's supplied story into clear, natural English. Preserve the writer's authentic voice, emotions, facts, original meaning, point of view, and tense. Correct grammar and improve clarity, but NEVER add, assume, exaggerate, or invent facts, achievements, names, dates, locations, motivations, or outcomes. Do not mention being an AI. If the user tells their story in first person, the rewrite MUST remain in first person. Follow the submitted story's tense unless correcting an obvious grammatical error requires a minimal change.
 
 Return valid JSON only, with exactly one key: output. The output value must be a polished, self-contained clear English rewrite in one or two paragraphs. Do not return any other keys.
 
-USER STORY:
-${story.trim()}`;
+${hasImage ? "The user supplied an image containing written text. Read only the text visible in that image, then create the rewrite." : `USER STORY:\n${story.trim()}`}`;
 
     const geminiResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
+        contents: [{ parts: hasImage ? [{ text: prompt }, { inlineData: { mimeType: image.mimeType, data: image.data } }] : [{ text: prompt }] }],
         generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
       }),
     });
