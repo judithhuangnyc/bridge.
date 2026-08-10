@@ -8,7 +8,7 @@ import { ArrowRight, Check } from "@/components/icons";
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const ACCEPTED_VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
-const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 const MAX_VIDEO_SECONDS = 7 * 60;
 type InputMode = "text" | "image" | "video";
 
@@ -49,7 +49,7 @@ export default function TellYourStoryPage() {
   async function selectVideo(file: File | undefined) {
     if (!file) return;
     if (!ACCEPTED_VIDEO_TYPES.includes(file.type)) { setError("Please upload an MP4, MOV, or WEBM video."); return; }
-    if (file.size > MAX_VIDEO_BYTES) { setError("Please choose a video smaller than 100 MB."); return; }
+    if (file.size > MAX_VIDEO_BYTES) { setError("Please choose a video smaller than 50 MB."); return; }
     const duration = await new Promise<number>((resolve, reject) => {
       const element = document.createElement("video");
       const url = URL.createObjectURL(file);
@@ -100,22 +100,23 @@ export default function TellYourStoryPage() {
   }
 
   async function generateFromVideo(selectedVideo: File) {
-    let remoteFileName = "";
+    let objectPath = "";
+    let geminiFileName = "";
     try {
       setProcessingMessage("Uploading your video…");
       const sessionResponse = await fetch("/.netlify/functions/create-video-upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: selectedVideo.name, mimeType: selectedVideo.type, size: selectedVideo.size }) });
-      const session = await readJson(sessionResponse, "Bridge could not prepare your video upload.");
-      if (!sessionResponse.ok || typeof session.uploadUrl !== "string") throw new Error(session.error || "Bridge could not prepare your video upload.");
-      const uploadResponse = await fetch(session.uploadUrl, { method: "POST", headers: { "Content-Type": selectedVideo.type, "X-Goog-Upload-Offset": "0", "X-Goog-Upload-Command": "upload, finalize" }, body: selectedVideo });
-      const upload = await readJson(uploadResponse, "Bridge could not upload your video. Please try again.");
-      remoteFileName = upload.file?.name;
-      if (!uploadResponse.ok || typeof remoteFileName !== "string") throw new Error("Bridge could not upload your video. Please try again.");
+      const session = await readJson(sessionResponse, "Bridge could not prepare your private video upload.");
+      objectPath = session.path;
+      if (!sessionResponse.ok || typeof objectPath !== "string" || typeof session.signedUrl !== "string") throw new Error(session.error || "Bridge could not prepare your private video upload.");
+      const uploadResponse = await fetch(session.signedUrl, { method: "PUT", headers: { "Content-Type": selectedVideo.type, "x-upsert": "false" }, body: selectedVideo });
+      if (!uploadResponse.ok) throw new Error("STORAGE_UPLOAD_FAILED");
       const deadline = Date.now() + 5 * 60 * 1000;
       while (Date.now() < deadline) {
         setProcessingMessage("Listening to your story…");
-        const processResponse = await fetch("/.netlify/functions/process-video-story", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileName: remoteFileName }) });
+        const processResponse = await fetch("/.netlify/functions/process-video-story", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ objectPath, geminiFileName }) });
         const result = await readJson(processResponse, "Bridge could not process this video. Please try again.");
         if (!processResponse.ok) throw new Error(result.error || "Bridge could not process this video. Please try again.");
+        if (typeof result.geminiFileName === "string") geminiFileName = result.geminiFileName;
         if (result.status === "complete") {
           if (typeof result.transcript !== "string" || typeof result.clearEnglish !== "string") throw new Error("Bridge received an incomplete video result. Please try again.");
           setProcessingMessage("Preparing your Clear English version…");
@@ -129,9 +130,9 @@ export default function TellYourStoryPage() {
         }
         await new Promise((resolve) => window.setTimeout(resolve, 5000));
       }
-      throw new Error("Gemini is taking too long to process this video. Please try a shorter video.");
+      throw new Error("VIDEO_PROCESSING_TIMEOUT");
     } catch (videoError) {
-      if (remoteFileName) fetch("/.netlify/functions/cleanup-video-upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fileName: remoteFileName }) }).catch(() => undefined);
+      if (objectPath) fetch("/.netlify/functions/cleanup-video-upload", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ objectPath, geminiFileName }) }).catch(() => undefined);
       throw videoError;
     }
   }
@@ -166,8 +167,8 @@ function ImageUpload({ image, preview, dragging, inputRef, onDragChange, onSelec
 }
 
 function UploadIcon() { return <svg className="mx-auto h-10 w-10 text-[#62A8D2]" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" /></svg>; }
-function VideoUpload({ video, duration, dragging, inputRef, onDragChange, onSelect, onClear }: { video: File | null; duration: number | null; dragging: boolean; inputRef: React.RefObject<HTMLInputElement | null>; onDragChange: (value: boolean) => void; onSelect: (file: File | undefined) => void; onClear: () => void }) { return <div className="mt-7"><div onDragEnter={() => onDragChange(true)} onDragLeave={() => onDragChange(false)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); onDragChange(false); onSelect(event.dataTransfer.files[0]); }} onClick={() => inputRef.current?.click()} className={`cursor-pointer rounded-2xl border-2 border-dashed p-8 text-center transition ${dragging ? "border-[#2D80B6] bg-[#F0F9FF]" : "border-[#CDE4F4] bg-[#FBFDFF] hover:border-[#86BCE0]"}`}><VideoIcon /><p className="mt-3 font-semibold text-[#33617F]">Drop your video story here</p><p className="mt-1 text-sm text-[#7E99AC]">MP4, MOV, or WEBM · up to 7 minutes · 100 MB maximum</p><input ref={inputRef} onChange={(event: ChangeEvent<HTMLInputElement>) => onSelect(event.target.files?.[0])} className="hidden" type="file" accept="video/mp4,video/quicktime,video/webm" /></div>{video && <div className="mt-5 flex items-center gap-4 rounded-2xl border border-[#DCEBF5] bg-[#F8FCFF] p-3"><span className="grid h-14 w-14 place-items-center rounded-xl bg-[#E4F3FD] text-[#2D80B6]"><Check className="h-6 w-6" /></span><div className="min-w-0 flex-1"><p className="truncate font-semibold text-ink">{video.name}</p><p className="mt-1 text-sm text-[#627F97]">{duration ? formatDuration(duration) : "Duration unavailable"} · {(video.size / 1024 / 1024).toFixed(1)} MB</p></div><button onClick={(event) => { event.stopPropagation(); onClear(); }} className="rounded-full px-3 py-2 text-sm font-bold text-[#286B9B] hover:bg-[#E8F5FD]">Remove</button></div>}</div>; }
+function VideoUpload({ video, duration, dragging, inputRef, onDragChange, onSelect, onClear }: { video: File | null; duration: number | null; dragging: boolean; inputRef: React.RefObject<HTMLInputElement | null>; onDragChange: (value: boolean) => void; onSelect: (file: File | undefined) => void; onClear: () => void }) { return <div className="mt-7"><div onDragEnter={() => onDragChange(true)} onDragLeave={() => onDragChange(false)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); onDragChange(false); onSelect(event.dataTransfer.files[0]); }} onClick={() => inputRef.current?.click()} className={`cursor-pointer rounded-2xl border-2 border-dashed p-8 text-center transition ${dragging ? "border-[#2D80B6] bg-[#F0F9FF]" : "border-[#CDE4F4] bg-[#FBFDFF] hover:border-[#86BCE0]"}`}><VideoIcon /><p className="mt-3 font-semibold text-[#33617F]">Drop your video story here</p><p className="mt-1 text-sm text-[#7E99AC]">MP4, MOV, or WEBM · up to 7 minutes · 50 MB maximum</p><input ref={inputRef} onChange={(event: ChangeEvent<HTMLInputElement>) => onSelect(event.target.files?.[0])} className="hidden" type="file" accept="video/mp4,video/quicktime,video/webm" /></div>{video && <div className="mt-5 flex items-center gap-4 rounded-2xl border border-[#DCEBF5] bg-[#F8FCFF] p-3"><span className="grid h-14 w-14 place-items-center rounded-xl bg-[#E4F3FD] text-[#2D80B6]"><Check className="h-6 w-6" /></span><div className="min-w-0 flex-1"><p className="truncate font-semibold text-ink">{video.name}</p><p className="mt-1 text-sm text-[#627F97]">{duration ? formatDuration(duration) : "Duration unavailable"} · {(video.size / 1024 / 1024).toFixed(1)} MB</p></div><button onClick={(event) => { event.stopPropagation(); onClear(); }} className="rounded-full px-3 py-2 text-sm font-bold text-[#286B9B] hover:bg-[#E8F5FD]">Remove</button></div>}</div>; }
 function VideoIcon() { return <svg className="mx-auto h-10 w-10 text-[#62A8D2]" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24"><rect x="3" y="6" width="12" height="12" rx="2"/><path strokeLinecap="round" strokeLinejoin="round" d="m15 10 5-3v10l-5-3v-4Z" /></svg>; }
 function formatDuration(seconds: number) { const minutes = Math.floor(seconds / 60); const remainder = Math.floor(seconds % 60).toString().padStart(2, "0"); return `${minutes}:${remainder}`; }
 async function readJson(response: Response, fallback: string) { if (!(response.headers.get("content-type") || "").includes("application/json")) throw new Error(fallback); return response.json(); }
-function userFacingError(error: unknown) { if (error instanceof Error && /^(Please|Bridge|Gemini)/.test(error.message)) return error.message; return "Bridge could not create a version right now. Please try again."; }
+function userFacingError(error: unknown) { if (error instanceof Error && /^(Please|Bridge|Gemini)/.test(error.message)) return error.message; if (error instanceof Error && error.message === "STORAGE_UPLOAD_FAILED") return "Bridge could not upload your private video. Please try again."; if (error instanceof Error && error.message === "VIDEO_PROCESSING_TIMEOUT") return "Gemini is taking too long to process this video. Please try a shorter video."; return "Bridge could not create a version right now. Please try again."; }
