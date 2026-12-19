@@ -1,8 +1,16 @@
+import { performance } from "node:perf_hooks";
+
+const GEMINI_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite"];
+const ATTEMPT_TIMEOUT_MS = 25_000;
+const GENERATION_BUDGET_MS = 50_000;
+const BUSY_MESSAGE = "Bridge AI is busy right now. Please try again in a moment.";
+
 /**
  * Server-only Gemini proxy. GEMINI_API_KEY is read by Netlify at runtime and
  * is never returned to, bundled with, or otherwise exposed to the browser.
  */
 export default async (request) => {
+  const deadline = performance.now() + GENERATION_BUDGET_MS;
   if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
 
   const apiKey = process.env.GEMINI_API_KEY;
@@ -25,25 +33,41 @@ Return valid JSON only, with exactly one key: output. The output value must be a
 
 ${hasImage ? "The user supplied an image containing written text. Read only the text visible in that image, then create the rewrite." : `USER STORY:\n${story.trim()}`}`;
 
-    const geminiResponse = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify({
-        contents: [{ parts: hasImage ? [{ text: prompt }, { inlineData: { mimeType: image.mimeType, data: image.data } }] : [{ text: prompt }] }],
-        generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
-      }),
+    const body = JSON.stringify({
+      contents: [{ parts: hasImage ? [{ text: prompt }, { inlineData: { mimeType: image.mimeType, data: image.data } }] : [{ text: prompt }] }],
+      generationConfig: { temperature: 0.2, responseMimeType: "application/json" },
     });
-    if (!geminiResponse.ok) {
-      console.error("Gemini error", geminiResponse.status, await geminiResponse.text());
-      return Response.json({ error: "Bridge could not create a version right now. Please try again." }, { status: 502 });
+
+    for (const model of GEMINI_MODELS) {
+      const remaining = Math.floor(deadline - performance.now());
+      if (remaining <= 0) break;
+      const signal = AbortSignal.timeout(Math.min(ATTEMPT_TIMEOUT_MS, remaining));
+      try {
+        const geminiResponse = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+          body,
+          signal,
+        });
+        if (!geminiResponse.ok) {
+          void geminiResponse.body?.cancel().catch(() => undefined);
+          console.error("Gemini error", { model, status: geminiResponse.status });
+          if (geminiResponse.status === 503 || geminiResponse.status === 504) continue;
+          return Response.json({ error: "Bridge could not create a version right now. Please try again." }, { status: 502 });
+        }
+        const geminiData = await geminiResponse.json();
+        const text = geminiData.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("");
+        const result = JSON.parse(text);
+        if (typeof result.output !== "string") throw new Error("Unexpected Gemini response format");
+        return Response.json({ output: result.output });
+      } catch (error) {
+        if (!signal.aborted) throw error;
+        console.error("Gemini request timed out", { model });
+      }
     }
-    const geminiData = await geminiResponse.json();
-    const text = geminiData.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("");
-    const result = JSON.parse(text);
-    if (typeof result.output !== "string") throw new Error("Unexpected Gemini response format");
-    return Response.json({ output: result.output });
-  } catch (error) {
-    console.error("Story generation failed", error);
+    return Response.json({ error: BUSY_MESSAGE }, { status: 503 });
+  } catch {
+    console.error("Story generation failed");
     return Response.json({ error: "Bridge could not understand that response. Please try again." }, { status: 500 });
   }
 };
