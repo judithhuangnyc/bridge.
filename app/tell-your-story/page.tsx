@@ -85,7 +85,11 @@ export default function TellYourStoryPage() {
       const payload = mode === "text" ? { story: story.trim() } : { image: { data: await fileToBase64(image as File), mimeType: (image as File).type, name: (image as File).name } };
       const response = await fetch("/.netlify/functions/generate-story", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const contentType = response.headers.get("content-type") || "";
-      if (!contentType.includes("application/json")) throw new Error("Bridge AI is not deployed yet. Please redeploy this site from the Git-connected Netlify project so the generate-story function is included.");
+      if (!contentType.includes("application/json")) {
+        throw new Error(response.status === 503 || response.status === 504
+          ? "Bridge AI is busy right now. Please try again in a moment."
+          : "Bridge AI is temporarily unavailable. Please try again in a moment.");
+      }
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Something went wrong.");
       if (typeof data.output !== "string") throw new Error("Bridge could not understand that response. Please try again.");
