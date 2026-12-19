@@ -58,15 +58,29 @@ export default function SubmitYourStoryPage() {
       return;
     }
 
-    if (body.get("storage_consent") !== "yes" || body.get("publication_details_consent") !== "yes") {
+    const title = (body.get("title") ?? "").trim();
+    const authorName = (body.get("first_name_or_pseudonym") ?? "").trim();
+    if (!title || !authorName) {
+      setError(!title ? "Please enter a story title." : "Please enter a first name or pseudonym.");
+      return;
+    }
+
+    const countryInput = (body.get("country_of_origin") ?? "").trim().toLowerCase();
+    const country = countries.find((option) => option.toLowerCase() === countryInput);
+    if (!country) {
+      setError("Please select a country of origin from the list.");
+      return;
+    }
+
+    if (body.get("storage_consent") !== "yes" || body.get("publication_name_consent") !== "yes") {
       setError("Please confirm both consent statements before submitting.");
       return;
     }
 
     body.set("story", finalStory);
-    body.set("title", (body.get("title") ?? "").trim());
-    body.set("first_name_or_pseudonym", (body.get("first_name_or_pseudonym") ?? "").trim());
-    body.set("country_of_origin", (body.get("country_of_origin") ?? "").trim());
+    body.set("title", title);
+    body.set("first_name_or_pseudonym", authorName);
+    body.set("country_of_origin", country);
     setError("");
     setSubmitting(true);
     try {
@@ -91,19 +105,21 @@ export default function SubmitYourStoryPage() {
             <p>Your story belongs to you. Please avoid including sensitive information that could put you or others at risk. Every submission is reviewed by Bridge before publication.</p>
             <p className="mt-3 font-semibold">You can use Bridge’s translation tools without submitting your story for publication.</p>
           </aside>
+          <p className="mb-4 text-sm text-[#627F97]">Fields marked with an asterisk (*) are required.</p>
           <fieldset disabled={submitting || countries.length === 0} className="min-w-0 space-y-8">
             <div className="grid gap-5 sm:grid-cols-2">
               <div>
-                <label htmlFor="story-title" className="font-bold text-ink">Story Title <span className="text-sm font-normal text-[#627F97]">(Optional)</span></label>
-                <input id="story-title" name="title" type="text" className={inputClass} />
+                <label htmlFor="story-title" className="font-bold text-ink">Story Title <span aria-hidden="true">*</span></label>
+                <input id="story-title" name="title" type="text" required className={inputClass} />
               </div>
               <div>
-                <label htmlFor="publication-name" className="font-bold text-ink">First Name or Pseudonym <span className="text-sm font-normal text-[#627F97]">(Optional)</span></label>
-                <input id="publication-name" name="first_name_or_pseudonym" type="text" className={inputClass} />
+                <label htmlFor="publication-name" className="font-bold text-ink">First Name or Pseudonym <span aria-hidden="true">*</span></label>
+                <input id="publication-name" name="first_name_or_pseudonym" type="text" required aria-describedby="publication-name-help" className={inputClass} />
+                <p id="publication-name-help" className="mt-2 text-sm text-[#627F97]">Enter your first name or choose a pseudonym if you prefer to keep your identity private.</p>
               </div>
               <div>
-                <label htmlFor="country-of-origin" className="font-bold text-ink">Country of Origin <span className="text-sm font-normal text-[#627F97]">(Optional)</span></label>
-                <input id="country-of-origin" name="country_of_origin" type="text" list="story-countries" autoComplete="off" placeholder="Type to search" className={inputClass} />
+                <label htmlFor="country-of-origin" className="font-bold text-ink">Country of Origin <span aria-hidden="true">*</span></label>
+                <input id="country-of-origin" name="country_of_origin" type="text" list="story-countries" autoComplete="off" required placeholder="Type to search" className={inputClass} />
                 <datalist id="story-countries">{countries.map((country) => <option key={country} value={country} />)}</datalist>
               </div>
               <div>
@@ -112,18 +128,17 @@ export default function SubmitYourStoryPage() {
                 <p id="email-privacy" className="mt-2 text-sm text-[#627F97]">For private follow-up only. It will never be published.</p>
               </div>
             </div>
-            <p className="text-sm leading-relaxed text-[#627F97]">You can leave the title, name, or country blank when submitting, but Bridge needs all three before publication.</p>
             <div>
-              <label htmlFor="submission" className="text-xl font-bold text-ink">Your Story <span className="text-sm font-normal text-[#627F97]">(Required)</span></label>
+              <label htmlFor="submission" className="text-xl font-bold text-ink">Your Story <span aria-hidden="true">*</span></label>
               <p id="story-help" className="mt-2 leading-relaxed text-[#627F97]">You can paste your final English version here, or edit the version Bridge prepared for you.</p>
               <textarea id="submission" name="story" required value={story} onChange={(event) => setStory(event.target.value)} aria-describedby="story-help" placeholder="Paste your final English story here..." className="mt-4 min-h-72 w-full resize-y rounded-2xl border border-[#D5E8F5] bg-[#FBFDFF] p-5 leading-relaxed text-ink outline-none placeholder:text-[#9BB1C2] focus:border-[#67A9D4] focus:ring-4 focus:ring-[#E3F4FF]" />
               <p className="mt-2 text-right text-xs text-[#627F97]">{story.length.toLocaleString()} characters</p>
             </div>
             <fieldset className="space-y-3 border-t border-[#DCEBF5] pt-4">
-              <legend className="pr-3 text-xl font-bold text-ink">Consent <span className="text-sm font-normal text-[#627F97]">(Required)</span></legend>
-              <p className="rounded-xl bg-[#F2FAFF] p-4 text-sm leading-relaxed text-[#456982]">If your story is selected for publication, your story title, chosen first name or pseudonym, and country of origin will appear publicly alongside your story. Your email address will remain private.</p>
+              <legend className="pr-3 text-xl font-bold text-ink">Consent <span aria-hidden="true">*</span></legend>
+              <p className="rounded-xl bg-[#F2FAFF] p-4 text-sm leading-relaxed text-[#456982]">If your story is selected for publication, your story title and chosen first name or pseudonym will appear publicly alongside your story. Your country of origin and email address will remain private.</p>
               <label className="flex gap-3 leading-relaxed text-ink"><input type="checkbox" name="storage_consent" value="yes" required className={choiceClass} /> I consent to Bridge storing and reviewing my submitted story and the information I have provided.</label>
-              <label className="flex gap-3 leading-relaxed text-ink"><input type="checkbox" name="publication_details_consent" value="yes" required className={choiceClass} /> I give Bridge permission to publicly share my story, title, chosen first name or pseudonym, and country of origin if selected for publication.</label>
+              <label className="flex gap-3 leading-relaxed text-ink"><input type="checkbox" name="publication_name_consent" value="yes" required className={choiceClass} /> I give Bridge permission to publicly share my story, title, and chosen first name or pseudonym if selected for publication.</label>
             </fieldset>
           </fieldset>
           {error && <p role="alert" className="mt-4 rounded-xl bg-[#FFF0F0] px-4 py-3 text-center text-sm font-medium text-[#A34B4B]">{error}</p>}

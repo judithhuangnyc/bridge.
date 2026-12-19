@@ -7,13 +7,13 @@
   <body>
     <form name="story-submissions" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden>
       <input type="hidden" name="form-name" value="story-submissions">
-      <input type="text" name="title">
-      <input type="text" name="first_name_or_pseudonym">
-      <input type="text" name="country_of_origin">
+      <input type="text" name="title" required>
+      <input type="text" name="first_name_or_pseudonym" required>
+      <input type="text" name="country_of_origin" required>
       <input type="email" name="email">
       <textarea name="story" required></textarea>
       <input type="checkbox" name="storage_consent" value="yes" required>
-      <input type="checkbox" name="publication_details_consent" value="yes" required>
+      <input type="checkbox" name="publication_name_consent" value="yes" required>
       <input type="text" name="bot-field">
     </form>
   </body>
