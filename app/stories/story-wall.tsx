@@ -98,7 +98,7 @@ export default function StoryWall({ stories, demo }: { stories: readonly Publish
           } as CSSProperties;
           const descriptionId = `${tilesId}-${index}`;
           return <button type="button" className="mosaic-tile" key={story.id} style={style} data-color={story.color} data-current={index === previewIndex || undefined} aria-label={story.title} aria-describedby={descriptionId} aria-haspopup="dialog" onMouseEnter={() => setPreviewIndex(index)} onFocus={() => setPreviewIndex(index)} onClick={(event) => openReader(event, index)}>
-            <span className="mosaic-tile-index" aria-hidden="true">{number(index)}{demo && <><span className="mosaic-tile-fiction"> / Fiction</span></>}</span>
+            <span className="mosaic-tile-index" aria-hidden="true">{number(index)}</span>
             <span className="serif mosaic-tile-title" aria-hidden="true">{story.title}</span>
             <span className="mosaic-tile-arrow" aria-hidden="true"><ArrowRight width="17" height="17" /></span>
             <span id={descriptionId} className="sr-only">{demo ? "Fictional story. " : ""}{byline(story)}. {excerpt(story.text)}</span>
