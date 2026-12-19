@@ -22,3 +22,7 @@ PATH=/Users/judithhuang/.cache/codex-runtimes/codex-primary-runtime/dependencies
 ```
 
 Netlify will rebuild and deploy both the website and function automatically whenever you push a change.
+
+## Review story submissions
+
+The root build checks that `public/__forms.html` is copied unchanged to `out/__forms.html` so Netlify can detect `story-submissions`. On the Deploy Preview, open `/submit-your-story/`, enter a sample English story, edit it, and submit it for review. In **Netlify → Forms → story-submissions**, check that the `story` field contains the edited text. If the entry is not in Verified submissions, check Spam. Submissions are for manual review only and do not appear on the public site.

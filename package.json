@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && cmp public/__forms.html out/__forms.html",
     "start": "next start",
     "lint": "next lint"
   },
