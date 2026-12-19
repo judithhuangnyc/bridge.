@@ -3,17 +3,17 @@ import { useState } from "react";
 import { Menu } from "./icons";
 
 export function Brand() {
-  return <a href="/" className="flex items-center gap-2.5 font-bold text-ink" aria-label="Bridge home"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[#2D78AF] text-lg text-white">b</span><span className="text-xl tracking-tight">bridge</span></a>;
+  return <a href="/" className="mosaic-brand" aria-label="Bridge home"><svg viewBox="0 0 36 32" width="36" height="32" aria-hidden="true"><path d="M2 29 4 18 10 16 12 20 11 29Z" fill="#203B54"/><path d="m5 15 6-8 5 5-4 6Z" fill="#73A6C4"/><path d="m13 6 8-3 3 7-7 2Z" fill="#E4C47D"/><path d="m23 4 7 5-4 6-4-4Z" fill="#D99B83"/><path d="m31 11 3 8-7 2-1-5Z" fill="#83B5AD"/><path d="m28 23 7-2v8h-7Z" fill="#203B54"/></svg><span className="serif">bridge</span></a>;
 }
 
 export default function Navigation() {
   const [open, setOpen] = useState(false);
   const links = ["How it works", "For partners", "About us"];
-  return <header className="relative z-20 mx-auto flex max-w-6xl items-center justify-between px-5 py-5 lg:px-8">
+  return <header className="mosaic-container relative z-20 flex items-center justify-between gap-4 py-5">
     <Brand />
-    <nav className="hidden items-center gap-8 text-sm font-medium text-[#52708B] md:flex"><a className="transition hover:text-[#226391]" href="/share-your-stories/">Share Your Stories</a>{links.map((link) => <a key={link} className="transition hover:text-[#226391]" href={`/#${link.toLowerCase().replaceAll(" ", "-")}`}>{link}</a>)}</nav>
-    <div className="hidden items-center gap-4 md:flex"><a className="text-sm font-semibold text-[#296D9E]" href="#signin">Sign in</a><a className="rounded-full bg-[#1F6D9F] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#175982]" href="/tell-your-story">Get started</a></div>
-    <button onClick={() => setOpen(!open)} className="rounded-lg p-2 text-[#286B9B] md:hidden" aria-label="Toggle navigation"><Menu className="h-6 w-6" /></button>
-    {open && <div className="absolute left-5 right-5 top-[70px] rounded-2xl bg-white p-5 shadow-soft md:hidden"><div className="flex flex-col gap-4 text-sm font-medium text-[#52708B]"><a href="/share-your-stories/">Share Your Stories</a>{links.map((link) => <a key={link} href={`/#${link.toLowerCase().replaceAll(" ", "-")}`}>{link}</a>)}<a className="rounded-full bg-[#1F6D9F] px-5 py-2.5 text-center font-semibold text-white" href="/tell-your-story">Get started</a></div></div>}
+    <nav aria-label="Main navigation" className="mosaic-nav hidden items-center gap-5 text-sm md:flex lg:gap-8"><a href="/stories/">Stories</a>{links.map((link) => <a key={link} href={`/#${link.toLowerCase().replaceAll(" ", "-")}`}>{link}</a>)}</nav>
+    <div className="hidden items-center gap-4 md:flex"><a className="mosaic-button mosaic-button-outline !min-h-10 !px-4 !py-2 text-sm" href="/tell-your-story/">Get started</a></div>
+    <button type="button" onClick={() => setOpen(!open)} className="mosaic-menu md:hidden" aria-expanded={open} aria-controls="mobile-navigation" aria-label="Toggle navigation"><Menu className="h-6 w-6" /></button>
+    <nav id="mobile-navigation" aria-label="Mobile navigation" hidden={!open} className="mosaic-mobile-nav md:hidden"><a href="/stories/">Stories</a>{links.map((link) => <a key={link} onClick={() => setOpen(false)} href={`/#${link.toLowerCase().replaceAll(" ", "-")}`}>{link}</a>)}<a className="mosaic-button mosaic-button-primary" href="/tell-your-story/">Get started</a></nav>
   </header>;
 }

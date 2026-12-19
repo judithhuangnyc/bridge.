@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./mosaic.css";
 
 export const metadata: Metadata = {
   title: "Bridge — Stories that open doors",
