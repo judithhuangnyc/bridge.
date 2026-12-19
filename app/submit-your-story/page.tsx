@@ -136,7 +136,7 @@ export default function SubmitYourStoryPage() {
             </div>
             <fieldset className="space-y-3 border-t border-[#DCEBF5] pt-4">
               <legend className="pr-3 text-xl font-bold text-ink">Consent <span aria-hidden="true">*</span></legend>
-              <p className="rounded-xl bg-[#F2FAFF] p-4 text-sm leading-relaxed text-[#456982]">If your story is selected for publication, your story title and chosen first name or pseudonym will appear publicly alongside your story. Your country of origin and email address will remain private.</p>
+              <p className="rounded-xl bg-[#F2FAFF] p-4 text-sm leading-relaxed text-[#456982]">If your story is selected for publication, your story title and chosen first name or pseudonym will appear publicly alongside your story. Your email address will remain private.</p>
               <label className="flex gap-3 leading-relaxed text-ink"><input type="checkbox" name="storage_consent" value="yes" required className={choiceClass} /> I consent to Bridge storing and reviewing my submitted story and the information I have provided.</label>
               <label className="flex gap-3 leading-relaxed text-ink"><input type="checkbox" name="publication_name_consent" value="yes" required className={choiceClass} /> I give Bridge permission to publicly share my story, title, and chosen first name or pseudonym if selected for publication.</label>
             </fieldset>
